@@ -1,0 +1,69 @@
+name: CellPulse CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+env:
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+
+jobs:
+  test:
+    name: Lint, tests, train, promote and operate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Lint
+        run: python -m ruff check .
+      - name: Test
+        run: python -m pytest -q
+      - name: Train and register the diagnosis model
+        run: python -m cellpulse train
+      - name: Benchmark against the champion and promote
+        run: python -m cellpulse promote --report runs/ci/promotion.json
+      - name: One week of operations with subtle faults
+        run: python -m cellpulse run --diagnoser 'models:/cellpulse-diagnoser@champion' --severity 0.4 --out runs/ci
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: operations-report
+          path: runs/ci/
+          if-no-files-found: warn
+
+  container:
+    name: API in Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and start MLflow
+        run: docker compose up --build --wait --wait-timeout 180 mlflow
+      - name: Train inside the container
+        run: docker compose run --rm jobs python -m cellpulse train --train-seeds 10
+      - name: Start the API
+        run: docker compose up --wait --wait-timeout 120 api
+      - name: Smoke-test the API
+        run: |
+          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS -X POST http://127.0.0.1:8000/score -H 'content-type: application/json' \
+            -d '{"hour": 400, "samples": [{"cell": 0, "rsrp_dbm": -88, "sinr_db": 12, "prb_util_pct": 0.5,
+                 "throughput_mbps": 0.1, "drop_rate_pct": 14, "ho_success_pct": 98}]}' | tee score.json
+          grep -q '"anomalous":true' score.json
+      - name: Clean up
+        if: always()
+        run: |
+          docker compose logs --no-color
+          docker compose down --volumes
