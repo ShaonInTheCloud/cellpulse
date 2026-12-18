@@ -1,0 +1,47 @@
+services:
+  mlflow:
+    image: cellpulse:local
+    build: .
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000 --workers 1
+      --allowed-hosts "localhost:*,127.0.0.1:*,mlflow:5000"
+      --backend-store-uri sqlite:////data/cellpulse.db
+      --artifacts-destination /data/artifacts --serve-artifacts
+    ports:
+      - "127.0.0.1:${CELLPULSE_MLFLOW_PORT:-5000}:5000"
+    volumes:
+      - tracking:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # One-off jobs: docker compose run --rm jobs python -m cellpulse train
+  jobs:
+    image: cellpulse:local
+    build: .
+    profiles: ["jobs"]
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    volumes:
+      - models:/app/models
+      - reports:/app/runs
+
+  api:
+    image: cellpulse:local
+    build: .
+    ports:
+      - "127.0.0.1:${CELLPULSE_API_PORT:-8000}:8000"
+    environment:
+      CELLPULSE_MODELS: /app/models
+    volumes:
+      - models:/app/models:ro
+
+volumes:
+  tracking:
+  models:
+  reports:
