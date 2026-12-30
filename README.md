@@ -37,6 +37,10 @@ The benchmark covers 5 held-out networks of 12 cells. Each network gets one week
 
 Faults are detected about **one hour** after they start. On subtle faults the hand-written rules often can't name the cause, so they escalate. That's safe, but slow. The trained classifier names the cause correctly 98% of the time and still escalates when its confidence is below 70%. Neither diagnoser has taken a wrong automatic action on the benchmark.
 
+## Data warehouse
+
+[`warehouse/`](warehouse) turns the telemetry and incidents into analytics tables with **dbt on BigQuery** (or DuckDB locally), with daily data-quality checks that are themselves tested against planted problems. It includes [sample data](warehouse/seeds) and [sample query results](warehouse/sample_results).
+
 ## The network and its faults
 
 `cellpulse/network.py` simulates a cluster of cells with a daily traffic cycle and six KPIs per cell per hour:
@@ -87,6 +91,7 @@ flowchart LR
 | `cellpulse/benchmark.py` | Fixed scenarios and the promotion gate. |
 | `cellpulse/tracking.py` | MLflow tracking, model registry and the `champion` alias. |
 | `cellpulse/api.py` | FastAPI service: `/score` and `/diagnose`. |
+| `cellpulse/export.py` | Exports a run as raw warehouse tables, with known data problems planted for the quality checks. |
 
 ## Run it
 
@@ -98,6 +103,7 @@ python -m cellpulse promote    # compare the newest model with the champion; pro
 python -m cellpulse run --diagnoser 'models:/cellpulse-diagnoser@champion' --severity 0.4
 python -m cellpulse run --diagnoser rules --seed 7 --faults 12 --out runs/seed7
 python -m cellpulse serve      # REST API on http://127.0.0.1:8000 (docs at /docs)
+python -m cellpulse export     # raw tables for the warehouse
 
 python -m pytest -q
 ```
