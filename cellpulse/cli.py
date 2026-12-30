@@ -4,6 +4,7 @@
     python -m cellpulse promote            # benchmark the newest model against the champion
     python -m cellpulse run                # one week of operations with fault injection, plus a report
     python -m cellpulse serve              # REST API for scoring and diagnosis
+    python -m cellpulse export             # raw tables for the BigQuery / DuckDB warehouse
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from datetime import date
 from pathlib import Path
 
 import mlflow
@@ -21,6 +23,7 @@ from .benchmark import EVAL_DAYS, TRAIN_DAYS, benchmark, better
 from .detector import AnomalyDetector
 from .diagnosis import RuleDiagnoser
 from .evaluation import evaluate
+from .export import export
 from .network import HOURS_PER_DAY, Network
 from .report import write_report
 from .training import train_diagnoser
@@ -124,6 +127,13 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_export(args) -> int:
+    counts = export(args.out, start_date=args.start_date, seed=args.seed, n_cells=args.cells,
+                    n_faults=args.faults, severity=args.severity)
+    print(json.dumps({**counts, "written_to": str(args.out)}, indent=2))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="cellpulse")
     ap.add_argument("--tracking-uri", help="MLflow URI, overriding MLFLOW_TRACKING_URI")
@@ -158,8 +168,17 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--port", type=int, default=8000)
     s.set_defaults(func=cmd_serve)
 
+    e = sub.add_parser("export")
+    e.add_argument("--out", type=Path, default=Path("warehouse/seeds"))
+    e.add_argument("--start-date", type=date.fromisoformat, default=date(2026, 12, 1), help="YYYY-MM-DD")
+    e.add_argument("--seed", type=int, default=2026)
+    e.add_argument("--cells", type=int, default=12)
+    e.add_argument("--faults", type=int, default=10)
+    e.add_argument("--severity", type=float, default=0.4)
+    e.set_defaults(func=cmd_export)
+
     args = ap.parse_args(argv)
-    if args.command == "run" and (not math.isfinite(args.severity) or not 0 < args.severity <= 2):
+    if args.command in ("run", "export") and (not math.isfinite(args.severity) or not 0 < args.severity <= 2):
         ap.error("--severity must be in (0, 2]")
     if args.command == "train" and not 0 < args.min_confidence < 1:
         ap.error("--min-confidence must be between 0 and 1")
