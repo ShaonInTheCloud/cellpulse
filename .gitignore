@@ -7,6 +7,6 @@ __pycache__/
 mlflow.db*
 mlruns/
 mlartifacts/
-models/
+/models/
 runs/*
 !runs/latest/

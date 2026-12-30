@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: stg_cell_kpis
+    description: Raw hourly readings, typed and flagged. Duplicates are kept and numbered.
+    columns:
+      - name: cell_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('raw_cells'), field: cell_id}
+      - name: measured_at
+        data_tests: [not_null]
+
+  - name: stg_incidents
+    description: Incidents opened by the CellPulse agent.
+    columns:
+      - name: incident_id
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [open, verifying, resolved, escalated, closed]}
+
+  - name: fct_cell_hour
+    description: One row per cell and hour, including hours that never arrived.
+    columns:
+      - name: cell_id
+        data_tests: [not_null]
+      - name: rsrp_dbm
+        description: Signal strength in dBm. Null when missing or physically impossible.
+
+  - name: mart_data_quality_daily
+    description: Completeness and cleanliness of each day's delivery.
+    columns:
+      - name: measured_date
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [ok, check]}
+
+  - name: mart_cell_daily
+    description: Daily health per cell.
+
+  - name: mart_incidents_by_cause
+    description: Incident outcomes by diagnosed cause.
+    columns:
+      - name: diagnosed_cause
+        data_tests: [unique, not_null]
+
+unit_tests:
+  - name: repeat_delivery_is_numbered_and_flagged_late
+    description: The earliest delivery of a reading is number 1; a repeat loaded a day later is number 2 and late.
+    model: stg_cell_kpis
+    given:
+      - input: ref('raw_cell_kpis')
+        rows:
+          - {cell_id: 1, measured_at: "2026-12-01 00:00:00", loaded_at: "2026-12-02 01:05:00", rsrp_dbm: -90.0, sinr_db: 12.0, prb_util_pct: 40.0, throughput_mbps: 30.0, drop_rate_pct: 0.5, ho_success_pct: 99.0}
+          - {cell_id: 1, measured_at: "2026-12-01 00:00:00", loaded_at: "2026-12-01 01:05:00", rsrp_dbm: -90.0, sinr_db: 12.0, prb_util_pct: 40.0, throughput_mbps: 30.0, drop_rate_pct: 0.5, ho_success_pct: 99.0}
+          - {cell_id: 2, measured_at: "2026-12-01 00:00:00", loaded_at: "2026-12-01 01:05:00", rsrp_dbm: 0.0, sinr_db: 12.0, prb_util_pct: 40.0, throughput_mbps: null, drop_rate_pct: 0.5, ho_success_pct: 99.0}
+    expect:
+      rows:
+        - {cell_id: 1, delivery_number: 1, is_late: false, has_null: false, is_out_of_range: false}
+        - {cell_id: 1, delivery_number: 2, is_late: true, has_null: false, is_out_of_range: false}
+        - {cell_id: 2, delivery_number: 1, is_late: false, has_null: true, is_out_of_range: true}
