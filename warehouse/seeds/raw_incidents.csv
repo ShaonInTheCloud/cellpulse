@@ -1,0 +1,11 @@
+incident_id,cell_id,first_flag_at,opened_at,fix_applied_at,closed_at,diagnosed_cause,action_taken,status
+1,4,2026-12-15 21:00:00,2026-12-15 22:00:00,,2026-12-16 16:00:00,unknown,escalate,closed
+2,1,2026-12-15 22:00:00,2026-12-15 23:00:00,2026-12-15 23:00:00,2026-12-16 02:00:00,sleeping_cell,reset_radio_unit,resolved
+3,0,2026-12-16 12:00:00,2026-12-16 13:00:00,2026-12-16 13:00:00,2026-12-16 16:00:00,handover_misconfig,restore_handover_params,resolved
+4,11,2026-12-16 17:00:00,2026-12-16 18:00:00,,2026-12-18 01:00:00,unknown,escalate,closed
+5,10,2026-12-16 22:00:00,2026-12-16 23:00:00,,2026-12-17 13:00:00,unknown,escalate,closed
+6,5,2026-12-17 09:00:00,2026-12-17 10:00:00,2026-12-17 10:00:00,2026-12-17 13:00:00,congestion,offload_to_neighbours,resolved
+7,7,2026-12-17 12:00:00,2026-12-17 13:00:00,,2026-12-18 08:00:00,interference,escalate,closed
+8,6,2026-12-18 01:00:00,2026-12-18 02:00:00,2026-12-18 02:00:00,2026-12-18 05:00:00,handover_misconfig,restore_handover_params,resolved
+9,8,2026-12-18 22:00:00,2026-12-18 23:00:00,,2026-12-20 02:00:00,unknown,escalate,closed
+10,3,2026-12-19 17:00:00,2026-12-19 18:00:00,,2026-12-20 23:00:00,interference,escalate,closed

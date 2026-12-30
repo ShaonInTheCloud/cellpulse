@@ -1,0 +1,46 @@
+name: cellpulse_warehouse
+version: "1.0.0"
+config-version: 2
+profile: cellpulse
+
+model-paths: [models]
+seed-paths: [seeds]
+test-paths: [tests]
+macro-paths: [macros]
+analysis-paths: [analyses]
+target-path: target
+clean-targets: [target]
+
+vars:
+  late_after_hours: 6        # a reading loaded later than this counts as late
+  min_completeness_pct: 99   # below this, a day is marked "check"
+
+models:
+  cellpulse_warehouse:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+
+seeds:
+  cellpulse_warehouse:
+    raw_cell_kpis:
+      +column_types:
+        cell_id: "{{ 'int64' if target.type == 'bigquery' else 'bigint' }}"
+        measured_at: timestamp
+        loaded_at: timestamp
+        rsrp_dbm: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+        sinr_db: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+        prb_util_pct: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+        throughput_mbps: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+        drop_rate_pct: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+        ho_success_pct: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+    raw_incidents:
+      +column_types:
+        first_flag_at: timestamp
+        opened_at: timestamp
+        fix_applied_at: timestamp
+        closed_at: timestamp
+    injected_issues:
+      +column_types:
+        issue_date: date

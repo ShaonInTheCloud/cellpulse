@@ -1,0 +1,26 @@
+cellpulse:
+  target: duckdb
+  outputs:
+    # Local and CI: no account needed.
+    duckdb:
+      type: duckdb
+      path: cellpulse.duckdb
+      threads: 4
+    # Google BigQuery. Log in with `gcloud auth application-default login`
+    # (Cloud Shell is already logged in) and set GCP_PROJECT.
+    bigquery:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT', 'set-GCP_PROJECT') }}"
+      dataset: "{{ env_var('BQ_DATASET', 'cellpulse') }}"
+      location: "{{ env_var('BQ_LOCATION', 'EU') }}"
+      threads: 4
+      maximum_bytes_billed: 1000000000
+    # Only for `dbt compile` in CI: generates the BigQuery SQL without logging in.
+    bigquery_offline:
+      type: bigquery
+      method: oauth-secrets
+      token: not-a-real-token
+      project: offline
+      dataset: cellpulse
+      threads: 1
